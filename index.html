@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="追踪国际油价与航煤，预估国内汽油价格与航线燃油附加费。">
+<title>油价窗口</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;
+  --card:#ffffff;
+  --card-inner:#f7f7f8;
+  --ink:#111111;
+  --muted:#666666;
+  --line:#e5e5e5;
+  --accent:#111111;
+  --up:#111111;
+  --down:#111111;
+  font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  color:var(--ink);
+  background:var(--bg);
+  line-height:1.5;
+}
+main{
+  width:min(1120px,calc(100% - clamp(20px,4vw,48px)));
+  margin:0 auto;
+  padding:clamp(12px,2vw,22px) 0 clamp(20px,3vw,36px);
+}
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 14px;
+  flex-wrap:wrap;
+  margin-bottom:clamp(14px,2vw,20px);
+  padding-bottom:12px;
+  border-bottom:1px solid var(--line);
+}
+.brandWrap{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;min-width:0;flex:1 1 240px}
+.logo{font-size:clamp(1.12rem,2vw,1.25rem);font-weight:750;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:7px;color:var(--ink);white-space:nowrap}
+.logo span{color:var(--ink)}
+.status{color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums;line-height:1.45}
+.topActions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+button{
+  font:inherit;
+  color:var(--ink);
+  background:#ffffff;
+  border:1px solid #d4d4d4;
+  border-radius:8px;
+  padding:6px 11px;
+  font-size:.88rem;
+}
+button{cursor:pointer;transition:background-color .15s,border-color .15s,color .15s;white-space:nowrap}
+button:hover{border-color:#111111;background:#f5f5f5}
+button[aria-pressed="true"]{background:#111111;border-color:#111111;color:#ffffff}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+:focus-visible{outline:2px solid #111111;outline-offset:2px}
+h2,h3,p{margin:0}
+.grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  gap:14px;
+  margin-bottom:14px;
+}
+.panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:clamp(14px,2vw,20px);
+  min-width:0;
+  container-type:inline-size;
+}
+.panelHead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 10px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.titleGroup{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;min-width:0}
+.titleGroup h2{font-size:1.06rem;font-weight:700;white-space:nowrap}
+.tag{color:var(--muted);font-size:.8rem}
+.verdict{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px 12px;
+  flex-wrap:wrap;
+  background:var(--card-inner);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 14px;
+  margin-bottom:12px;
+}
+.verdictMain{font-size:clamp(.98rem,1.8vw,1.05rem);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.verdictMeta{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}
+.down{color:var(--down)}
+.flat{color:var(--ink)}
+.rows{display:grid;gap:8px}
+.rowCard{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:6px 12px;
+  background:var(--card-inner);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 14px;
+  font-variant-numeric:tabular-nums;
+}
+.rowLabel{font-size:.93rem;font-weight:650;color:var(--ink);white-space:nowrap}
+.rowPrices{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
+.baseVal{color:var(--muted);font-size:.88rem;white-space:nowrap}
+.arrow{color:#999999;font-size:.82rem}
+.estVal{font-size:clamp(1.18rem,2vw,1.35rem);font-weight:750;letter-spacing:-.02em;white-space:nowrap}
+.unit{color:var(--muted);font-size:.78rem;margin-left:2px;font-weight:500}
+.range{color:var(--muted);font-size:.82rem;text-align:right;white-space:nowrap}
+summary{
+  cursor:pointer;
+  color:var(--muted);
+  font-size:.84rem;
+  user-select:none;
+}
+summary:hover{color:var(--ink)}
+.chartHead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 12px;
+  flex-wrap:wrap;
+  margin-bottom:10px;
+}
+.quoteNow{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0}
+.price{font-size:clamp(1.4rem,3vw,1.7rem);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15;color:var(--ink);white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+canvas{width:100%;height:clamp(150px,22vh,200px);display:block}
+footer{
+  margin-top:14px;
+  color:var(--muted);
+  font-size:.8rem;
+}
+footer details{margin-top:0}
+.metaList{margin-top:8px;display:grid;gap:6px;line-height:1.6}
+@container (max-width:450px){
+  .rowCard{
+    grid-template-columns:minmax(0,1fr) auto;
+    row-gap:6px;
+    padding:10px 12px;
+  }
+  .rowLabel{grid-column:1;grid-row:1}
+  .range{grid-column:2;grid-row:1;text-align:right}
+  .rowPrices{grid-column:1 / -1;grid-row:2}
+}
+@media(max-width:960px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+  .topbar{align-items:flex-start}
+  .tabs button{padding:5px 9px;font-size:.83rem}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="topbar">
+    <div class="brandWrap">
+      <div class="logo"><span aria-hidden="true">◈</span>油价窗口</div>
+      <p id="status" class="status" role="status">计算中</p>
+    </div>
+    <div class="topActions">
+      <button id="refresh" type="button">刷新</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section id="gas" class="panel" aria-label="国内汽油调价预估">
+      <div class="panelHead">
+        <div class="titleGroup">
+          <h2>国内汽油预估</h2>
+          <span id="gasDate" class="tag">广东现行价（11月27日生效）</span>
+        </div>
+      </div>
+      <div class="verdict" aria-live="polite">
+        <span id="gasVerdict" class="verdictMain">计算中</span>
+        <span id="gasMeta" class="verdictMeta"></span>
+      </div>
+      <div id="gasRows" class="rows"></div>
+    </section>
+
+    <section id="aviation" class="panel" aria-label="国内机票燃油附加费预估">
+      <div class="panelHead">
+        <div class="titleGroup">
+          <h2>国内机票燃油附加费</h2>
+          <span id="airDate" class="tag">现行标准（12月5日生效 · 成人单程）</span>
+        </div>
+      </div>
+      <div class="verdict" aria-live="polite">
+        <span id="airVerdict" class="verdictMain">计算中</span>
+        <span id="airMeta" class="verdictMeta"></span>
+      </div>
+      <div id="airRows" class="rows"></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="国际油价与航煤走势">
+    <div class="chartHead">
+      <div class="quoteNow">
+        <span class="price" id="marketPrice">—</span>
+        <span class="tag" id="marketUnit"></span>
+        <span class="tag" id="chartTime"></span>
+      </div>
+      <div class="tabs" aria-label="国际参考品种">
+        <button type="button" data-series="brent" aria-pressed="true">布伦特原油</button>
+        <button type="button" data-series="wti" aria-pressed="false">美国 WTI 原油</button>
+        <button type="button" data-series="jet" aria-pressed="false">国际航煤</button>
+      </div>
+    </div>
+    <canvas id="chart" role="img" aria-label="近 30 个交易日国际行情走势图"></canvas>
+  </section>
+
+  <footer>
+    <details>
+      <summary>测算说明与数据来源（仅供参考，以发改委及航司官方公告为准）</summary>
+      <div class="metaList">
+        <p>行情：布伦特（<a href="https://finance.yahoo.com/quote/BZ=F/">BZ=F</a>）、WTI（<a href="https://finance.yahoo.com/quote/CL=F/">CL=F</a>）及汇率（CNY=X）每小时从 Yahoo Finance 采集（原油异常时回退 EIA）；航煤来自 <a href="https://www.eia.gov/dnav/pet/hist/EER_EPJK_PF4_RGC_DPGD.htm">EIA 美国湾区现货</a>。</p>
+        <p>汽油：70% 布伦特 + 30% WTI 按国内调价日历对齐 10 个工作日窗口，结合采集的汇率、40/130 美元上下限与 50 元/吨门槛测算，区间为 ±3% 情景。<a href="https://www.ndrc.gov.cn/xxgk/zcfb/tz/201601/W020190905506573420251.pdf">成品油政策</a> · <a href="https://www.zhanjiang.gov.cn/zjsfw/bmdh/fzggj/zwgk/zdlyxxgk/jghsfxxgk/jfbz/content/post_2251327.html">广东基准</a></p>
+        <p>航油：按 70% 布伦特原油（7.33 桶/吨）+ 30% 美国湾区航煤（330.2 加仑/吨）折算人民币吨价，对齐上月 25 日至本月 24 日采价期（当期 lag=0），经 2026 年官方标准线性校准为综合采购成本（0.7936 × 指数 + 2626.79 元/吨），再代回发改委 5000 元/吨起征点公式并按 10 元取整，区间为 ±5% 情景。<a href="https://zfxxgk.ndrc.gov.cn/upload/images/202210/20221091722544.pdf">航煤采价期</a> · <a href="https://webresource.airchina.com.cn/zh-CN/content/c/2026-12-01/31021.shtml">国航公告</a></p>
+      </div>
+    </details>
+  </footer>
+</main>
+<script>
+"use strict";
+const modes = {
+  brent: {key:"DCOILBRENTEU", keys:["BZ=F","DCOILBRENTEU"], name:"布伦特原油现货", liveName:"布伦特原油期货最新价", unit:"美元/桶", digits:2, color:"#111111"},
+  wti: {key:"DCOILWTICO", keys:["CL=F","DCOILWTICO"], name:"美国 WTI 原油现货", liveName:"美国 WTI 原油期货最新价", unit:"美元/桶", digits:2, color:"#333333"},
+  jet: {key:"DJFUELUSGULF", keys:["DJFUELUSGULF"], name:"美国湾区航煤现货", liveName:"美国湾区航煤现货价", unit:"美元/加仑", digits:3, color:"#555555"},
+};
+const quoteMeta = {};
+const BENCHMARKS = window.__SITE_DATA__?.benchmarks || {
+  gas: { regionName: "广东", effectiveDate: "2026-11-27", prices: { "92": 8.04, "95": 8.71 }, carry: 0 },
+  air: { effectiveDate: "2026-12-05", shortFee: 80, longFee: 150, calA: 0.793609, calB: 2626.79 },
+};
+const AIR_COEFF = 0.00002908;
+const AIR_THRESHOLD = 5000;
+const AIR_BASE_SHORT = BENCHMARKS.air.shortFee;
+const AIR_BASE_LONG = BENCHMARKS.air.longFee;
+const AIR_CAL_A = BENCHMARKS.air.calA;
+const AIR_CAL_B = BENCHMARKS.air.calB;
+const byId = id => document.getElementById(id);
+const gasGrades = { "92": .00080, "95": .00086 };
+const average = values => values.reduce((sum, row) => sum + row.value, 0) / values.length;
+const digits = (value, places = 2) => value == null ? "—" : value.toFixed(places);
+const signed = (value, places = 2) => (value > 0 ? "+" : "") + digits(value, places);
+const shanghaiToday = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"}).format(new Date());
+const age = date => (Date.parse(shanghaiToday()) - Date.parse(date)) / 86400000;
+const data = {brent:[], wti:[], jet:[], fx:[]};
+let selected = "brent";
+let refreshing = false;
+let exchangeRate = null;
+
+function parseCsv(csv, keys) {
+  const [head,...lines] = csv.trim().split(/\r?\n/);
+  const col = head?.split(",")[1]?.trim();
+  if (!head || !keys.includes(col)) throw Error("行情格式无效");
+  const today = shanghaiToday();
+  const rows = new Map();
+  for (const line of lines) {
+    const [date, raw] = line.split(",");
+    const value = Number(raw);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today && Number.isFinite(value) && value > 0) {
+      rows.set(date, {date, value});
+    }
+  }
+  return [...rows.values()].sort((a,b) => a.date.localeCompare(b.date)).slice(-90);
+}
+async function refresh(force = false) {
+  if (refreshing) return;
+  refreshing = true;
+  byId("refresh").disabled = true;
+  byId("status").textContent = "计算中";
+  render();
+  try {
+    const response = await fetch("./quotes.json", {
+      cache: force ? "reload" : "default",
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Error("行情暂时不可用");
+    const snapshot = await response.json();
+    const keys = { brent: modes.brent.keys, wti: modes.wti.keys, jet: modes.jet.keys, fx: ["CNY=X","DEXCHUS"] };
+    const entries = Object.entries(keys).map(([market, columns]) => {
+      const quote = snapshot.markets[market];
+      const rows = parseCsv(quote.csv, columns);
+      if (!rows.length) throw Error("行情缺失");
+      return { market, rows, source: quote.source, time: quote.time };
+    });
+    const collected = new Date(snapshot.collectedAt);
+    const label = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).format(collected);
+    for (const { market, rows, source, time } of entries) {
+      data[market] = rows;
+      quoteMeta[market] = { source, time };
+    }
+    exchangeRate = data.fx.at(-1).value;
+    const stale = Date.now() - collected.getTime() > 2 * 3600000;
+    byId("status").textContent = (stale ? "行情更新延迟 · 上次采集 " : "行情采集 ") + label + "（北京时间）";
+  } catch {
+    byId("status").textContent = "暂未取得最新行情，请刷新";
+  }
+  byId("refresh").disabled = false;
+  refreshing = false;
+  render();
+}
+function crudeBasket() {
+  if (data.wti.length >= 20) {
+    const wtiMap = new Map(data.wti.map(row => [row.date, row.value]));
+    const blended = data.brent
+      .filter(row => wtiMap.has(row.date))
+      .map(row => ({date: row.date, value: row.value * 0.7 + wtiMap.get(row.date) * 0.3}));
+    if (blended.length >= 20) return {rows: blended};
+  }
+  return {rows: data.brent};
+}
+// 国办发明电〔2025〕7号、〔2026〕10号公布的放假调休安排。
+const mainlandHolidays = window.__SITE_DATA__?.calendar?.ranges || [
+  ["2026-01-01","2026-01-03"], ["2026-02-15","2026-02-23"], ["2026-04-04","2026-04-06"],
+  ["2026-05-01","2026-05-05"], ["2026-06-19","2026-06-21"], ["2026-09-25","2026-09-27"],
+  ["2026-10-01","2026-10-07"],
+  ["2027-01-01","2027-01-03"], ["2027-02-05","2027-02-13"], ["2027-04-03","2027-04-05"],
+  ["2027-05-01","2027-05-05"], ["2027-06-09","2027-06-09"], ["2027-09-15","2027-09-15"],
+  ["2027-10-01","2027-10-07"],
+];
+const mainlandMakeupDays = new Set(window.__SITE_DATA__?.calendar?.workingWeekends || [
+  "2026-01-04","2026-02-14","2026-02-28","2026-05-09","2026-09-20","2026-10-10",
+  "2027-01-31","2027-02-14","2027-05-08","2027-09-26","2027-10-09",
+]);
+function buildGasCalendar() {
+  // 2025-12-08 的调价窗口结束后，从下一工作日开始计下一轮。
+  const cycles = [];
+  const end = Date.parse(window.__SITE_DATA__?.calendar?.through || "2027-12-31");
+  let workdays = [];
+  for (let ms = Date.parse("2025-12-09"); ms <= end; ms += 86400000) {
+    const current = new Date(ms);
+    const date = current.toISOString().slice(0,10);
+    const weekday = current.getUTCDay();
+    const holiday = mainlandHolidays.some(([first,last]) => date >= first && date <= last);
+    if (!mainlandMakeupDays.has(date) && (holiday || weekday === 0 || weekday === 6)) continue;
+    workdays.push(date);
+    if (workdays.length === 10) {
+      cycles.push(workdays);
+      workdays = [];
+    }
+  }
+  return cycles;
+}
+const gasCycles = buildGasCalendar();
+
+function gasCycle(today) {
+  const index = gasCycles.findIndex(days => days.at(-1) >= today);
+  if (index < 1) return null;
+  const days = gasCycles[index];
+  return {days, priorDays:gasCycles[index - 1], target:days.at(-1), progress:days.filter(date => date <= today).length};
+}
+function gasWindows(rows, cycle, today) {
+  if (!cycle) return null;
+  const priorDates = new Set(cycle.priorDays);
+  const recentDates = new Set(cycle.days);
+  const prior = rows.filter(row => priorDates.has(row.date));
+  const recent = rows.filter(row => recentDates.has(row.date) && row.date <= today);
+  return prior.length && recent.length ? {prior:average(prior), recent:average(recent)} : null;
+}
+function airCostIndex(brentRows, jetRows, fxRows, fallbackFx, today, adjustmentDate) {
+  if (fallbackFx == null) return null;
+  const [year, month] = adjustmentDate.split("-").map(Number);
+  const date = (offset, day) => new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
+  const priorStart = date(-3, 25), priorEnd = date(-2, 24);
+  const start = date(-2, 25), end = date(-1, 24);
+  const win = (rows, s, e, cap) => rows.filter(r => r.date >= s && r.date <= e && (!cap || r.date <= cap));
+  const minRecent = today >= end ? 10 : 3;
+  const rBrent = win(brentRows, start, end, today);
+  const rJet = win(jetRows, start, end, today);
+  if (rBrent.length < minRecent || rJet.length < minRecent) return null;
+  const rFx = win(fxRows, start, end, today);
+  const fxCur = rFx.length ? average(rFx) : fallbackFx;
+  const xCur = (0.7 * average(rBrent) * 7.33 + 0.3 * average(rJet) * 330.2) * fxCur;
+
+  const pBrent = win(brentRows, priorStart, priorEnd);
+  const pJet = win(jetRows, priorStart, priorEnd);
+  let xPrior = null;
+  if (pBrent.length >= 10 && pJet.length >= 10) {
+    const pFx = win(fxRows, priorStart, priorEnd);
+    const fxPrior = pFx.length ? average(pFx) : fxCur;
+    xPrior = (0.7 * average(pBrent) * 7.33 + 0.3 * average(pJet) * 330.2) * fxPrior;
+  }
+  return { xCur, xPrior };
+}
+function gasoline(w, stress, fx, carry) {
+  if (!w || !Number.isFinite(fx) || !Number.isFinite(carry)) return null;
+  const recent = w.recent * (1 + stress);
+  if (Math.max(w.prior,recent) >= 130) return null;
+  const move = (Math.max(40,recent) - Math.max(40,w.prior)) * 7.33 * fx + carry;
+  return Math.abs(move) < 50 ? 0 : move;
+}
+function tone(delta) {
+  if (delta == null) return "";
+  return delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+}
+function gasCalendarLabel(cycle, today) {
+  if (!cycle) return "下次调价：待公布";
+  const {target} = cycle;
+  const diff = Math.round((Date.parse(target) - Date.parse(today)) / 86400000);
+  const cn = fmtDateCN(target);
+  const time = diff === 0 ? "今晚 24 时（" + cn + "）"
+    : diff === 1 ? "明晚 24 时（" + cn + "）"
+    : cn + " 24 时";
+  return "下次调价：" + time;
+}
+function nextAirAdjust(today) {
+  const [year, month, day] = today.split("-").map(Number);
+  return new Date(Date.UTC(year, month - (day < 5 ? 1 : 0), 5)).toISOString().slice(0, 10);
+}
+function fmtDateCN(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "11月27日";
+  return Number(iso.slice(5, 7)) + "月" + Number(iso.slice(8, 10)) + "日";
+}
+function renderGas() {
+  const { regionName, effectiveDate, prices, carry = 0 } = BENCHMARKS.gas;
+  byId("gasDate").textContent = regionName + "现行价（" + fmtDateCN(effectiveDate) + "生效）";
+  const today = shanghaiToday();
+  const cycle = gasCycle(today);
+  const basket = crudeBasket();
+  const w = gasWindows(basket.rows, cycle, today);
+  const stale = age(basket.rows.at(-1)?.date) > 8;
+  const values = [-.03,0,.03].map(stress => refreshing || stale ? null : gasoline(w,stress,exchangeRate,carry));
+  const [lowMove, midMove, highMove] = values;
+  const verdict = byId("gasVerdict");
+  verdict.className = "verdictMain " + tone(midMove);
+  verdict.textContent = refreshing ? "计算中"
+    : stale || !w || exchangeRate == null ? "请刷新"
+    : midMove == null ? "—"
+    : midMove === 0 ? "本轮预计不调价"
+    : (midMove > 0 ? "本轮预计涨约 " : "本轮预计跌约 ") + Math.abs(Math.round(midMove)) + " 元/吨";
+  byId("gasMeta").textContent = gasCalendarLabel(cycle, today);
+  byId("gasRows").innerHTML = Object.entries(gasGrades).map(([grade, k]) => {
+    const base = prices[grade];
+    const hasBase = Number.isFinite(base);
+    if (midMove == null) {
+      return '<div class="rowCard"><span class="rowLabel">' + grade + ' 号汽油</span><div class="rowPrices"><span class="estVal">—</span></div><span class="range">—</span></div>';
+    }
+    const mid = midMove * k;
+    const hasRange = lowMove != null && highMove != null;
+    const estClass = tone(midMove);
+    if (hasBase) {
+      const est = Math.max(0, base + mid);
+      const range = hasRange ? "可能波动 " + digits(Math.max(0,base + lowMove * k)) + "–" + digits(Math.max(0,base + highMove * k)) : "—";
+      return '<div class="rowCard">'
+        + '<span class="rowLabel">' + grade + ' 号汽油</span>'
+        + '<div class="rowPrices"><span class="baseVal">现价 ' + digits(base) + '</span><span class="arrow">→</span><span class="estVal ' + estClass + '"><span class="baseVal" style="margin-right:4px">预计</span>' + digits(est) + '<span class="unit">元/升</span></span></div>'
+        + '<span class="range">' + range + '</span>'
+        + '</div>';
+    }
+    return '<div class="rowCard">'
+      + '<span class="rowLabel">' + grade + ' 号汽油</span>'
+      + '<div class="rowPrices"><span class="baseVal">暂无现价 · 预计</span><span class="estVal ' + estClass + '">' + signed(mid) + '<span class="unit">元/升</span></span></div>'
+      + '<span class="range">' + (hasRange ? "可能涨跌 " + signed(lowMove * k) + "～" + signed(highMove * k) : "—") + '</span>'
+      + '</div>';
+  }).join("");
+}
+function renderAir() {
+  const today = shanghaiToday();
+  const adjustmentDate = nextAirAdjust(today);
+  const idx = airCostIndex(data.brent, data.jet, data.fx, exchangeRate, today, adjustmentDate);
+  const stale = ["brent","jet"].some(mode => age(data[mode].at(-1)?.date) > 8);
+  const calc = (distance, stress) => {
+    if (refreshing || !idx || stale) return null;
+    const estCost = AIR_CAL_A * (idx.xCur * (1 + stress)) + AIR_CAL_B;
+    if (estCost <= AIR_THRESHOLD) return 0;
+    return Math.max(0, Math.round(AIR_COEFF * (estCost - AIR_THRESHOLD) * distance / 10) * 10);
+  };
+  const midLong = calc(1500, 0);
+  const deltaLong = midLong == null ? null : midLong - AIR_BASE_LONG;
+  const verdict = byId("airVerdict");
+  verdict.className = "verdictMain " + tone(deltaLong);
+  verdict.textContent = refreshing ? "计算中"
+    : midLong == null ? "请刷新"
+    : deltaLong === 0 ? "下月预计维持不变"
+    : deltaLong < 0 ? "下月预计下调" : "下月预计上涨";
+  const pct = idx?.xPrior ? (idx.xCur / idx.xPrior - 1) * 100 : null;
+  byId("airMeta").textContent = midLong != null
+    ? "下次调价：" + fmtDateCN(adjustmentDate) + (pct != null ? " · 航油成本" + (pct >= 0 ? "涨 " : "跌 ") + Math.abs(pct).toFixed(1) + "%" : "")
+    : "";
+  const routes = [["800 公里及以下", AIR_BASE_SHORT, 800], ["800 公里以上", AIR_BASE_LONG, 1500]];
+  byId("airRows").innerHTML = routes.map(([label, base, dist]) => {
+    const low = calc(dist, -.05), mid = calc(dist, 0), high = calc(dist, .05);
+    if (mid == null) {
+      return '<div class="rowCard"><span class="rowLabel">' + label + '</span><div class="rowPrices"><span class="estVal">—</span></div><span class="range">—</span></div>';
+    }
+    const cls = tone(mid - base);
+    const rangeText = low === high ? "可能范围 " + low + " 元" : "可能范围 " + low + "–" + high + " 元";
+    return '<div class="rowCard">'
+      + '<span class="rowLabel">' + label + '</span>'
+      + '<div class="rowPrices"><span class="baseVal">现行 ' + base + '</span><span class="arrow">→</span><span class="estVal ' + cls + '"><span class="baseVal" style="margin-right:4px">预计</span>' + mid + '<span class="unit">元</span></span></div>'
+      + '<span class="range">' + rangeText + '</span>'
+      + '</div>';
+  }).join("");
+}
+function renderChart() {
+  const mode = modes[selected];
+  const series = data[selected].slice(-30);
+  const priceEl = byId("marketPrice");
+  priceEl.style.color = mode.color;
+  if (refreshing || !series.length) {
+    priceEl.textContent = "—";
+    byId("marketUnit").textContent = mode.unit;
+    byId("chartTime").textContent = refreshing ? "计算中" : "请刷新";
+    const chart = byId("chart");
+    chart.getContext("2d")?.clearRect(0,0,chart.width,chart.height);
+    return;
+  }
+  const last = series.at(-1);
+  const meta = quoteMeta[selected];
+  priceEl.textContent = digits(last.value, mode.digits);
+  byId("marketUnit").textContent = mode.unit;
+  const timeLabel = meta.time ? "更新于 " + meta.time.slice(5) : "截至 " + last.date.slice(5);
+  byId("chartTime").textContent = (meta.source === "yahoo" ? mode.liveName : mode.name) + " · " + timeLabel + "（近 30 个交易日走势）";
+  const chart = byId("chart");
+  const width = chart.clientWidth, height = chart.clientHeight;
+  if (!width || !height) return;
+  const dpr = window.devicePixelRatio || 1;
+  chart.width = Math.round(width * dpr);
+  chart.height = Math.round(height * dpr);
+  const ctx = chart.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const top = 12, bottom = height - 24, left = 44, right = width - 8;
+  const vals = series.map(row => row.value);
+  const low = Math.min(...vals), high = Math.max(...vals);
+  const pad = Math.max(.01, (high - low) * .14);
+  const x = i => left + (right - left) * i / Math.max(1, series.length - 1);
+  const y = v => bottom - (v - low + pad) / (high - low + pad * 2) * (bottom - top);
+  ctx.font = "11px system-ui";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < 4; i++) {
+    const val = low - pad + (high - low + pad * 2) * i / 3;
+    const line = y(val);
+    ctx.fillStyle = "#777777";
+    ctx.fillText(digits(val, selected === "jet" ? 2 : 0), 2, line);
+    ctx.strokeStyle = "#ebebeb";
+    ctx.beginPath(); ctx.moveTo(left, line); ctx.lineTo(right, line); ctx.stroke();
+  }
+  ctx.beginPath();
+  series.forEach((row, i) => i === 0 ? ctx.moveTo(x(i), y(row.value)) : ctx.lineTo(x(i), y(row.value)));
+  ctx.strokeStyle = mode.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.lineTo(right, bottom); ctx.lineTo(left, bottom); ctx.closePath();
+  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, "rgba(17,17,17,0.10)"); gradient.addColorStop(1, "rgba(17,17,17,0.00)");
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.fillStyle = "#777777";
+  ctx.fillText(series[0].date.slice(5), left, bottom + 14);
+  ctx.textAlign = "right";
+  ctx.fillText(last.date.slice(5), right, bottom + 14);
+}
+function render() { renderGas(); renderAir(); renderChart(); }
+byId("airDate").textContent = "现行标准（" + fmtDateCN(BENCHMARKS.air.effectiveDate) + "生效 · 成人单程）";
+document.querySelectorAll("[data-series]").forEach(button => button.addEventListener("click", () => {
+  selected = button.dataset.series;
+  document.querySelectorAll("[data-series]").forEach(tab => tab.setAttribute("aria-pressed", String(tab === button)));
+  renderChart();
+}));
+byId("refresh").addEventListener("click", () => refresh(true));
+new ResizeObserver(renderChart).observe(byId("chart"));
+refresh();
+</script>
+</body>
+</html>
