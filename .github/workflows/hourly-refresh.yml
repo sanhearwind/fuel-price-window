@@ -1,0 +1,19 @@
+name: Trigger fallback fuel price update
+
+on:
+  push:
+    branches: [hourly-refresh]
+    paths: [".hourly-refresh"]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
