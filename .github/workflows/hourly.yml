@@ -1,0 +1,14 @@
+name: Hourly fuel price update
+
+on:
+  schedule:
+    - cron: "34 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    uses: ./.github/workflows/pages.yml
