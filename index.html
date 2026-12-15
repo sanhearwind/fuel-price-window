@@ -192,6 +192,7 @@ footer details{margin-top:0}
         <span id="gasVerdict" class="verdictMain">计算中</span>
         <span id="gasMeta" class="verdictMeta"></span>
       </div>
+      <div id="gasCarry" class="verdictMeta" hidden></div>
       <div id="gasRows" class="rows"></div>
     </section>
 
@@ -230,8 +231,8 @@ footer details{margin-top:0}
     <details>
       <summary>测算说明与数据来源（仅供参考，以发改委及航司官方公告为准）</summary>
       <div class="metaList">
-        <p>行情：布伦特（<a href="https://finance.yahoo.com/quote/BZ=F/">BZ=F</a>）、WTI（<a href="https://finance.yahoo.com/quote/CL=F/">CL=F</a>）及汇率（CNY=X）每小时从 Yahoo Finance 采集（原油异常时回退 EIA）；航煤来自 <a href="https://www.eia.gov/dnav/pet/hist/EER_EPJK_PF4_RGC_DPGD.htm">EIA 美国湾区现货</a>。</p>
-        <p>汽油：70% 布伦特 + 30% WTI 按国内调价日历对齐 10 个工作日窗口，结合采集的汇率、40/130 美元上下限与 50 元/吨门槛测算，区间为 ±3% 情景。<a href="https://www.ndrc.gov.cn/xxgk/zcfb/tz/201601/W020190905506573420251.pdf">成品油政策</a> · <a href="https://www.zhanjiang.gov.cn/zjsfw/bmdh/fzggj/zwgk/zdlyxxgk/jghsfxxgk/jfbz/content/post_2251327.html">广东基准</a></p>
+        <p>行情：布伦特（<a href="https://finance.yahoo.com/quote/BZ=F/">BZ=F</a>）、WTI（<a href="https://finance.yahoo.com/quote/CL=F/">CL=F</a>）及汇率（CNY=X）每日中午从 Yahoo Finance 采集（原油异常时回退 EIA）；航煤来自 <a href="https://www.eia.gov/dnav/pet/hist/EER_EPJK_PF4_RGC_DPGD.htm">EIA 美国湾区现货</a>。</p>
+        <p>汽油：70% 布伦特 + 30% WTI 按国内调价日历对齐 10 个工作日窗口，结合采集的汇率、40/130 美元上下限与 50 元/吨门槛测算，区间为 ±3% 情景。确认搁浅后，用相邻两轮原油均价和窗口日汇率估算未调金额，先累加或冲抵，再判断是否达到调价门槛。<a href="https://www.ndrc.gov.cn/xxgk/zcfb/tz/201601/W020190905506573420251.pdf">成品油政策</a> · <a href="https://www.zhanjiang.gov.cn/zjsfw/bmdh/fzggj/zwgk/zdlyxxgk/jghsfxxgk/jfbz/content/post_2251327.html">广东基准</a></p>
         <p>航油：按 70% 布伦特原油（7.33 桶/吨）+ 30% 美国湾区航煤（330.2 加仑/吨）折算人民币吨价，对齐上月 25 日至本月 24 日采价期（当期 lag=0），经 2026 年官方标准线性校准为综合采购成本（0.7936 × 指数 + 2626.79 元/吨），再代回发改委 5000 元/吨起征点公式并按 10 元取整，区间为 ±5% 情景。<a href="https://zfxxgk.ndrc.gov.cn/upload/images/202210/20221091722544.pdf">航煤采价期</a> · <a href="https://webresource.airchina.com.cn/zh-CN/content/c/2026-12-01/31021.shtml">国航公告</a></p>
       </div>
     </details>
@@ -404,12 +405,41 @@ function airCostIndex(brentRows, jetRows, fxRows, fallbackFx, today, adjustmentD
   }
   return { xCur, xPrior };
 }
-function gasoline(w, stress, fx, carry) {
+function rawGasMove(w, stress, fx, carry) {
   if (!w || !Number.isFinite(fx) || !Number.isFinite(carry)) return null;
   const recent = w.recent * (1 + stress);
   if (Math.max(w.prior,recent) >= 130) return null;
-  const move = (Math.max(40,recent) - Math.max(40,w.prior)) * 7.33 * fx + carry;
-  return Math.abs(move) < 50 ? 0 : move;
+  return (Math.max(40,recent) - Math.max(40,w.prior)) * 7.33 * fx + carry;
+}
+
+function gasoline(w, stress, fx, carry) {
+  const move = rawGasMove(w, stress, fx, carry);
+  return move != null && Math.abs(move) < 50 ? 0 : move;
+}
+
+// Frozen window inputs keep old estimates stable as the quote feed rolls forward.
+// https://www.ndrc.gov.cn/xwdt/xwfb/202612/t20261210_1410525_ext.html
+const initialSkippedWindows = [
+  {date:"2026-12-10", prior:90.03355555555555, recent:89.8674, fx:6.6739}
+];
+
+function gasCarry(gas, cycle) {
+  // A maintained cumulative amount replaces the model estimate, including explicit zero.
+  if (gas.carryDate || gas.carry) {
+    if (gas.carryDate && (gas.carryDate < gas.effectiveDate || gas.carryDate >= cycle?.target)) return 0;
+    return gas.carry;
+  }
+  const windows = gas.skippedWindows ?? initialSkippedWindows;
+  let total = 0;
+  const seen = new Set();
+  for (const window of windows) {
+    if (window.date < gas.effectiveDate || window.date >= cycle?.target || seen.has(window.date)) continue;
+    seen.add(window.date);
+    if (![window.prior, window.recent, window.fx].every(n => Number.isFinite(n) && n > 0)) return null;
+    total = rawGasMove(window, 0, window.fx, total);
+    if (total == null || Math.abs(total) >= 50) return null;
+  }
+  return total;
 }
 function tone(delta) {
   if (delta == null) return "";
@@ -434,10 +464,15 @@ function fmtDateCN(iso) {
   return Number(iso.slice(5, 7)) + "月" + Number(iso.slice(8, 10)) + "日";
 }
 function renderGas() {
-  const { regionName, effectiveDate, prices, carry = 0 } = BENCHMARKS.gas;
+  const { regionName, effectiveDate, prices } = BENCHMARKS.gas;
   byId("gasDate").textContent = regionName + "现行价（" + fmtDateCN(effectiveDate) + "生效）";
   const today = shanghaiToday();
   const cycle = gasCycle(today);
+  const carry = gasCarry(BENCHMARKS.gas, cycle);
+  const note = byId("gasCarry");
+  note.hidden = carry === 0;
+  note.textContent = !Number.isFinite(carry) ? "搁浅金额待核实，暂停预估"
+    : "已计入搁浅结转（估算） " + signed(carry) + " 元/吨";
   const basket = crudeBasket();
   const w = gasWindows(basket.rows, cycle, today);
   const stale = age(basket.rows.at(-1)?.date) > 8;
