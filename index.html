@@ -238,7 +238,7 @@ footer details{margin-top:0}
     </details>
   </footer>
 </main>
-<script>
+<script type="module">
 "use strict";
 const modes = {
   brent: {key:"DCOILBRENTEU", keys:["BZ=F","DCOILBRENTEU"], name:"布伦特原油现货", liveName:"布伦特原油期货最新价", unit:"美元/桶", digits:2, color:"#111111"},
@@ -246,10 +246,8 @@ const modes = {
   jet: {key:"DJFUELUSGULF", keys:["DJFUELUSGULF"], name:"美国湾区航煤现货", liveName:"美国湾区航煤现货价", unit:"美元/加仑", digits:3, color:"#555555"},
 };
 const quoteMeta = {};
-const BENCHMARKS = window.__SITE_DATA__?.benchmarks || {
-  gas: { regionName: "广东", effectiveDate: "2026-11-27", prices: { "92": 8.04, "95": 8.71 }, carry: 0 },
-  air: { effectiveDate: "2026-12-05", shortFee: 80, longFee: 150, calA: 0.793609, calB: 2626.79 },
-};
+const BENCHMARKS = window.__SITE_DATA__?.benchmarks ??
+  await fetch("./benchmarks.json", {cache:"no-store"}).then(response => response.json());
 const AIR_COEFF = 0.00002908;
 const AIR_THRESHOLD = 5000;
 const AIR_BASE_SHORT = BENCHMARKS.air.shortFee;
@@ -313,7 +311,7 @@ async function refresh(force = false) {
       quoteMeta[market] = { source, time };
     }
     exchangeRate = data.fx.at(-1).value;
-    const stale = Date.now() - collected.getTime() > 2 * 3600000;
+    const stale = Date.now() - collected.getTime() > 25 * 3600000;
     byId("status").textContent = (stale ? "行情更新延迟 · 上次采集 " : "行情采集 ") + label + "（北京时间）";
   } catch {
     byId("status").textContent = "暂未取得最新行情，请刷新";
@@ -333,7 +331,7 @@ function crudeBasket() {
   return {rows: data.brent};
 }
 // 国办发明电〔2025〕7号、〔2026〕10号公布的放假调休安排。
-const mainlandHolidays = window.__SITE_DATA__?.calendar?.ranges || [
+const mainlandHolidays = [
   ["2026-01-01","2026-01-03"], ["2026-02-15","2026-02-23"], ["2026-04-04","2026-04-06"],
   ["2026-05-01","2026-05-05"], ["2026-06-19","2026-06-21"], ["2026-09-25","2026-09-27"],
   ["2026-10-01","2026-10-07"],
@@ -341,14 +339,14 @@ const mainlandHolidays = window.__SITE_DATA__?.calendar?.ranges || [
   ["2027-05-01","2027-05-05"], ["2027-06-09","2027-06-09"], ["2027-09-15","2027-09-15"],
   ["2027-10-01","2027-10-07"],
 ];
-const mainlandMakeupDays = new Set(window.__SITE_DATA__?.calendar?.workingWeekends || [
+const mainlandMakeupDays = new Set([
   "2026-01-04","2026-02-14","2026-02-28","2026-05-09","2026-09-20","2026-10-10",
   "2027-01-31","2027-02-14","2027-05-08","2027-09-26","2027-10-09",
 ]);
 function buildGasCalendar() {
   // 2025-12-08 的调价窗口结束后，从下一工作日开始计下一轮。
   const cycles = [];
-  const end = Date.parse(window.__SITE_DATA__?.calendar?.through || "2027-12-31");
+  const end = Date.parse("2027-12-31");
   let workdays = [];
   for (let ms = Date.parse("2025-12-09"); ms <= end; ms += 86400000) {
     const current = new Date(ms);

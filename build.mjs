@@ -8,30 +8,22 @@ const markets = {
   jet: ["DJFUELUSGULF"],
   fx: ["CNY=X", "DEXCHUS"],
 };
-const dates = /\d{4}-\d{2}-\d{2}/g;
 const htmlSource = await readFile(new URL("./index.html", import.meta.url), "utf8");
 
-function calendarFrom(html) {
-  const holidays = html.match(/const mainlandHolidays = \[([\s\S]*?)\];/);
-  const makeup = html.match(/const mainlandMakeupDays = new Set\(\[([\s\S]*?)\]\);/);
-  const through = html.match(/const end = Date\.parse\("(\d{4}-\d{2}-\d{2})"\);/);
-  if (!holidays || !makeup || !through) throw new Error("Missing tuning calendar");
-  const ranges = (holidays[1].match(/\[\s*"\d{4}-\d{2}-\d{2}"\s*,\s*"\d{4}-\d{2}-\d{2}"\s*\]/g) ?? [])
-    .map(range => range.match(dates));
-  const workingWeekends = makeup[1].match(dates) ?? [];
-  if (!ranges.length) throw new Error("Invalid tuning calendar");
-  return { ranges, workingWeekends, through: through[1] };
-}
-
 async function officialBaseline() {
-  const response = await fetch(original, { signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error("Official baseline mirror returned HTTP " + response.status);
-  const html = await response.text();
-  const config = html.match(/<script>window\.__BENCHMARKS__=([^\n]+);<\/script>/);
-  if (!config) throw new Error("Missing domestic baseline");
-  const benchmarks = JSON.parse(config[1]);
-  if (!benchmarks.gas?.effectiveDate || !benchmarks.air?.effectiveDate) throw new Error("Invalid domestic baseline");
-  return { benchmarks, calendar: calendarFrom(html) };
+  const benchmarks = JSON.parse(await readFile(new URL("./benchmarks.json", import.meta.url), "utf8"));
+  const { gas, air } = benchmarks;
+  const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    new Date(date).toISOString().slice(0, 10) === date;
+  if (!validDate(gas?.effectiveDate) || !validDate(air?.effectiveDate) ||
+      ![gas.prices?.["92"], gas.prices?.["95"], air.calA, air.calB].every(n => Number.isFinite(n) && n > 0) ||
+      ![air.shortFee, air.longFee].every(n => Number.isFinite(n) && n >= 0) ||
+      !Number.isFinite(gas.carry) || Math.abs(gas.carry) >= 50 ||
+      (gas.carryDate != null && (!validDate(gas.carryDate) || gas.carryDate < gas.effectiveDate)) ||
+      (gas.carry !== 0 && !gas.carryDate)) {
+    throw new Error("Invalid domestic benchmark data in benchmarks.json");
+  }
+  return benchmarks;
 }
 
 async function readQuote(response, market) {
@@ -56,7 +48,13 @@ async function collect(market) {
     return await readQuote(await worker.fetch(new Request(url)), market);
   } catch (error) {
     console.warn(market + ": upstream unavailable, trying the existing site's quote endpoint.");
-    return readQuote(await fetch(url, { signal: AbortSignal.timeout(20000) }), market);
+    try {
+      return await readQuote(await fetch(url, { signal: AbortSignal.timeout(20000) }), market);
+    } catch {
+      console.warn(market + ": retrying the primary source in 5 seconds");
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      return readQuote(await worker.fetch(new Request(url)), market);
+    }
   }
 }
 
@@ -64,12 +62,13 @@ const [baseline, quotes] = await Promise.all([
   officialBaseline(),
   Promise.all(Object.keys(markets).map(async market => [market, await collect(market)])),
 ]);
-const { benchmarks, calendar } = baseline;
-const injected = JSON.stringify({ benchmarks, calendar }).replaceAll("<", "\\u003c");
+const benchmarks = baseline;
+const injected = JSON.stringify({ benchmarks }).replaceAll("<", "\\u003c");
 const html = htmlSource.replace("</head>", "<script>window.__SITE_DATA__=" + injected + ";</script>\n</head>");
 const dist = new URL("./dist/", import.meta.url);
 await mkdir(dist, { recursive: true });
 await Promise.all([
+  writeFile(new URL("benchmarks.json", dist), JSON.stringify(benchmarks)),
   writeFile(new URL("index.html", dist), html),
   writeFile(new URL("quotes.json", dist), JSON.stringify({
     collectedAt: new Date().toISOString(),

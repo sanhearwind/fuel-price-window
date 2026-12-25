@@ -1,0 +1,21 @@
+{
+  "gas": {
+    "regionName": "广东",
+    "effectiveDate": "2026-12-25",
+    "prices": {
+      "92": 7.82,
+      "95": 8.47,
+      "98": null
+    },
+    "carry": 0,
+    "skippedWindows": [],
+    "source": "https://www.zhanjiang.gov.cn/bmsd/content/post_2261541.html"
+  },
+  "air": {
+    "effectiveDate": "2026-12-05",
+    "shortFee": 80,
+    "longFee": 150,
+    "calA": 0.793609,
+    "calB": 2626.79
+  }
+}
